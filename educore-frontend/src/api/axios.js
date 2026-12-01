@@ -7,7 +7,9 @@ if (import.meta.env.PROD && !apiBaseUrl) {
 }
 
 const api = axios.create({
-    baseURL: apiBaseUrl || "http://localhost:5000/api",
+    // In production, call the API through this site's own origin. Vercel
+    // proxies /api/* to Render, so Safari treats the session cookie as first-party.
+    baseURL: import.meta.env.PROD ? "/api" : (apiBaseUrl || "http://localhost:5000/api"),
     withCredentials: true,
     timeout: 30000,
     headers: { "Content-Type": "application/json" },
