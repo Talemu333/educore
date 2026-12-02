@@ -42,7 +42,7 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
             WHERE enrollment.student_id = s.id
               AND enrollment.session_id = ta.session_id
               AND enrollment.class_id = ta.class_id
-              AND (enrollment.arm_id = ta.arm_id OR (enrollment.arm_id IS NULL AND ta.arm_id IS NULL))
+              AND (ta.arm_id IS NULL OR enrollment.arm_id = ta.arm_id)
               AND enrollment.enrollment_status = 'Active'
             ORDER BY enrollment.id DESC
             LIMIT 1
@@ -64,7 +64,7 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
               active_enrollment.id IS NOT NULL
               OR (
                   s.class_id = ta.class_id
-                  AND (s.arm_id = ta.arm_id OR (s.arm_id IS NULL AND ta.arm_id IS NULL))
+                  AND (ta.arm_id IS NULL OR s.arm_id = ta.arm_id)
                   AND NOT EXISTS (
                       SELECT 1
                       FROM student_enrollments any_active_enrollment
