@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { useSchoolSettings } from "@/hooks/useSchoolSettings";
 
 import { useStudentsForResultEntry } from "@/hooks/useStudentsForResultEntry";
-import { createBulkResults, createResultCorrectionRequests } from "@/services/resultService";
+import { createBulkResults } from "@/services/resultService";
 import {useGradingScales} from "@/hooks/useGradingScales";
 
 
@@ -122,10 +122,7 @@ function ResultTable({ assignment }) {
 
     const saveMutation = useMutation({
 
-        mutationFn: async ({ newPayload, correctionPayload }) => {
-            if (correctionPayload?.results?.length) await createResultCorrectionRequests(correctionPayload);
-            if (newPayload?.results?.length) await createBulkResults(newPayload);
-        },
+        mutationFn: async (payload) => createBulkResults(payload),
 
         onSuccess: async () => {
 
@@ -218,45 +215,26 @@ function ResultTable({ assignment }) {
     };
 
     const onSubmit = (data) => {
-        const existingByStudent = new Map(students.map(student => [Number(student.id), student]));
-        const newResults = [];
-        const changedResults = [];
-        data.results.forEach(result => {
-            const studentId = Number(result.student_id);
+        const submitted = data.results.flatMap(result => {
             const hasCa = result.ca_score !== "" && result.ca_score !== null && result.ca_score !== undefined;
             const hasExam = result.exam_score !== "" && result.exam_score !== null && result.exam_score !== undefined;
-            if (!hasCa && !hasExam) return;
-            const existing = existingByStudent.get(studentId);
-            const item = { student_id: studentId };
-            if (hasCa) item.ca_score = Number(result.ca_score);
-            if (hasExam) item.exam_score = Number(result.exam_score);
-            if (!existing?.result_id) {
-                newResults.push(item);
-                return;
-            }
-            const caIsNew = hasCa && (existing.ca_score === null || existing.ca_score === undefined);
-            const examIsNew = hasExam && (existing.exam_score === null || existing.exam_score === undefined);
-            if (caIsNew || examIsNew) {
-                newResults.push({ student_id: studentId, ...(caIsNew ? { ca_score: Number(result.ca_score) } : {}), ...(examIsNew ? { exam_score: Number(result.exam_score) } : {}) });
-            }
-            if ((hasCa && !caIsNew && Number(existing.ca_score) !== Number(result.ca_score)) || (hasExam && !examIsNew && Number(existing.exam_score) !== Number(result.exam_score))) {
-                changedResults.push(item);
-            }
+            if (!hasCa && !hasExam) return [];
+            return [{
+                student_id: Number(result.student_id),
+                ...(hasCa ? { ca_score: Number(result.ca_score) } : {}),
+                ...(hasExam ? { exam_score: Number(result.exam_score) } : {})
+            }];
         });
-        let reason = "";
-        if (changedResults.length) {
-            reason = window.prompt("Some saved marks have been changed. Enter the reason for requesting approval from the proprietor/principal:") || "";
-            if (reason.trim().length < 8) {
-                toast.error("A correction request needs a reason of at least 8 characters. No changes were submitted.");
-                return;
-            }
-        }
-        if (!newResults.length && !changedResults.length) {
+        if (!submitted.length) {
             toast("Enter at least one CA or Exam score to save.");
             return;
         }
-        const base = { teacher_assignment_id: Number(assignment.id), session_id: Number(assignment.session_id), term_id: Number(assignment.term_id) };
-        saveMutation.mutate({ newPayload: newResults.length ? { ...base, results: newResults } : null, correctionPayload: changedResults.length ? { ...base, reason: reason.trim(), results: changedResults } : null });
+        saveMutation.mutate({
+            teacher_assignment_id: Number(assignment.id),
+            session_id: Number(assignment.session_id),
+            term_id: Number(assignment.term_id),
+            results: submitted
+        });
     };
 
     if (!assignment) {
