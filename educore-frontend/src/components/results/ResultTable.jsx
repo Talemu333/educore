@@ -141,9 +141,7 @@ function ResultTable({ assignment }) {
 
             });
 
-            toast.success(
-                "First-time results saved and correction requests submitted where needed. Existing marks change only after approval."
-            );
+            toast.success("Scores saved. You can enter the remaining score component later.");
 
         },
 
@@ -265,47 +263,31 @@ function ResultTable({ assignment }) {
     };
 
     const onSubmit = (data) => {
-
-        const hasEmptyScores =
-            data.results.some(
-                result =>
-
-                    result.ca_score === "" ||
-                    result.ca_score === null ||
-                    result.exam_score === "" ||
-                    result.exam_score === null
-            );
-
-        if (hasEmptyScores) {
-
-            toast.error(
-                "Please enter both CA and Exam scores for all students."
-            );
-
-            return;
-
-        }
-
         const existingByStudent = new Map(students.map(student => [Number(student.id), student]));
         const newResults = [];
         const changedResults = [];
-
         data.results.forEach(result => {
             const studentId = Number(result.student_id);
-            const ca = Number(result.ca_score);
-            const exam = Number(result.exam_score);
+            const hasCa = result.ca_score !== "" && result.ca_score !== null && result.ca_score !== undefined;
+            const hasExam = result.exam_score !== "" && result.exam_score !== null && result.exam_score !== undefined;
+            if (!hasCa && !hasExam) return;
             const existing = existingByStudent.get(studentId);
-
+            const item = { student_id: studentId };
+            if (hasCa) item.ca_score = Number(result.ca_score);
+            if (hasExam) item.exam_score = Number(result.exam_score);
             if (!existing?.result_id) {
-                newResults.push({ student_id: studentId, ca_score: ca, exam_score: exam });
+                newResults.push(item);
                 return;
             }
-
-            if (Number(existing.ca_score) !== ca || Number(existing.exam_score) !== exam) {
-                changedResults.push({ student_id: studentId, ca_score: ca, exam_score: exam });
+            const caIsNew = hasCa && (existing.ca_score === null || existing.ca_score === undefined);
+            const examIsNew = hasExam && (existing.exam_score === null || existing.exam_score === undefined);
+            if (caIsNew || examIsNew) {
+                newResults.push({ student_id: studentId, ...(caIsNew ? { ca_score: Number(result.ca_score) } : {}), ...(examIsNew ? { exam_score: Number(result.exam_score) } : {}) });
+            }
+            if ((hasCa && !caIsNew && Number(existing.ca_score) !== Number(result.ca_score)) || (hasExam && !examIsNew && Number(existing.exam_score) !== Number(result.exam_score))) {
+                changedResults.push(item);
             }
         });
-
         let reason = "";
         if (changedResults.length) {
             reason = window.prompt("Some saved marks have been changed. Enter the reason for requesting approval from the proprietor/principal:") || "";
@@ -314,23 +296,12 @@ function ResultTable({ assignment }) {
                 return;
             }
         }
-
         if (!newResults.length && !changedResults.length) {
-            toast("There are no new results or changed marks to submit.");
+            toast("Enter at least one CA or Exam score to save.");
             return;
         }
-
-        const base = {
-            teacher_assignment_id: Number(assignment.id),
-            session_id: Number(assignment.session_id),
-            term_id: Number(assignment.term_id)
-        };
-
-        saveMutation.mutate({
-            newPayload: { ...base, results: newResults },
-            correctionPayload: changedResults.length ? { ...base, reason: reason.trim(), results: changedResults } : null
-        });
-
+        const base = { teacher_assignment_id: Number(assignment.id), session_id: Number(assignment.session_id), term_id: Number(assignment.term_id) };
+        saveMutation.mutate({ newPayload: newResults.length ? { ...base, results: newResults } : null, correctionPayload: changedResults.length ? { ...base, reason: reason.trim(), results: changedResults } : null });
     };
 
     if (!assignment) {
