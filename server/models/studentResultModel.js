@@ -47,12 +47,6 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
             ORDER BY enrollment.id DESC
             LIMIT 1
         ) active_enrollment ON TRUE
-        LEFT JOIN student_subject_enrollments sse
-          ON sse.student_id = s.id
-         AND sse.session_id = ta.session_id
-         AND sse.subject_id = ta.subject_id
-         AND sse.school_id = $2
-         AND sse.status = 'Active'
         LEFT JOIN student_results sr
           ON sr.student_id = s.id
          AND sr.teacher_assignment_id = ta.id
@@ -74,7 +68,6 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
                   )
               )
           )
-          AND (LOWER(COALESCE(c.class_level, '')) <> 'senior' OR sse.id IS NOT NULL OR sr.id IS NOT NULL)
         ORDER BY s.surname, s.first_name, s.middle_name;
     `, [teacherAssignmentId, schoolId]);
 
