@@ -160,67 +160,22 @@ function ResultTable({ assignment }) {
     });
 
     const calculateResult = (index) => {
-
-        const ca =
-
-            Number(
-                results?.[index]?.ca_score || 0
-            );
-
-
-        const exam =
-
-            Number(
-                results?.[index]?.exam_score || 0
-            );
-
-
-        const total =
-            Math.min(
-                ca + exam,
-                caMaxScore + examMaxScore
-            );
-
-
-        const grading =
-
-            gradingScales.find(
-
-                scale =>
-
-                    total >= Number(scale.min_score) &&
-
-                    total <= Number(scale.max_score)
-
-            );
-
-
-        setValue(
-
-            `results.${index}.total_score`,
-
-            total
-
-        );
-
-
-        setValue(
-
-            `results.${index}.grade`,
-
-            grading?.grade || ""
-
-        );
-
-
-        setValue(
-
-            `results.${index}.remark`,
-
-            grading?.remark || ""
-
-        );
-
+        const row = results?.[index];
+        const hasCa = row?.ca_score !== "" && row?.ca_score !== null && row?.ca_score !== undefined;
+        const hasExam = row?.exam_score !== "" && row?.exam_score !== null && row?.exam_score !== undefined;
+        if (!hasCa || !hasExam) {
+            setValue(`results.${index}.total_score`, "");
+            setValue(`results.${index}.grade`, "");
+            setValue(`results.${index}.remark`, "");
+            return;
+        }
+        const ca = Number(row.ca_score);
+        const exam = Number(row.exam_score);
+        const total = Math.min(ca + exam, caMaxScore + examMaxScore);
+        const grading = gradingScales.find(scale => total >= Number(scale.min_score) && total <= Number(scale.max_score));
+        setValue(`results.${index}.total_score`, total);
+        setValue(`results.${index}.grade`, grading?.grade || "");
+        setValue(`results.${index}.remark`, grading?.remark || "");
     };
 
     const formatPosition = (position) => {
