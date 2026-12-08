@@ -737,32 +737,60 @@ function ClassResultSheetPage() {
                             <div className="bulk-student-results-print">
                                 {bulkReports.map((report, index) => (
                                     <section className="bulk-student-result-page student-academic-report" key={report.student?.id || report.student?.student_id || index}>
-                                        <div className="rounded-xl border bg-background shadow-sm">
+                                        <div className="progress-report-sheet">
                                             <SchoolReportHeader />
-                                            <div className="border-b p-4 sm:p-6 flex justify-between gap-4">
+                                            <div className="progress-report-title">STUDENT'S PROGRESS REPORT</div>
+                                            <div className="progress-report-meta">
+                                                <div><strong>NAME:</strong> {report.student?.name || "-"}</div>
+                                                <div><strong>ADMISSION NO.:</strong> {report.student?.admission_number || "-"}</div>
+                                                <div><strong>CLASS:</strong> {selectedClass?.class_name || report.academic?.class_name || "-"}</div>
+                                                <div><strong>ARM:</strong> {selectedArm?.arm_name || "-"}</div>
+                                                <div><strong>SESSION:</strong> {report.academic?.session_name || "-"}</div>
+                                                <div><strong>TERM:</strong> {report.academic?.term_name || "-"}</div>
+                                            </div>
+
+                                            <div className="progress-report-section-heading">COGNITIVE ABILITY / ACADEMIC PERFORMANCE</div>
+                                            <table className="progress-report-table progress-report-subjects">
+                                                <thead><tr><th>S/N</th><th>SUBJECTS</th><th>CA</th><th>EXAM</th><th>TOTAL</th><th>GRADE</th><th>REMARKS</th></tr></thead>
+                                                <tbody>
+                                                    {(report.results || []).map((item, i) => <tr key={item.subject_name + i}><td>{i + 1}</td><td className="subject-name">{item.subject_name}</td><td>{item.ca_score ?? "-"}</td><td>{item.exam_score ?? "-"}</td><td>{item.total_score ?? "-"}</td><td>{item.grade || "-"}</td><td>{item.remark || "-"}</td></tr>)}
+                                                </tbody>
+                                            </table>
+
+                                            <div className="progress-report-summary">
+                                                <div><strong>NUMBER OF SUBJECTS:</strong> {report.summary?.number_of_subjects ?? report.results?.length ?? 0}</div>
+                                                <div><strong>TOTAL SCORE:</strong> {report.summary?.total_score ?? "-"}</div>
+                                                <div><strong>AVERAGE:</strong> {Number(report.summary?.average_score ?? 0).toFixed(2)}%</div>
+                                                <div><strong>NO. IN CLASS:</strong> {resultSheet.results?.length ?? "-"}</div>
+                                            </div>
+
+                                            <div className="progress-report-assessments">
                                                 <div>
-                                                    <p className="text-sm font-semibold" style={{ color: "#1D4ED8" }}>Academic performance summary</p>
-                                                    <h2 className="mt-1 text-lg font-bold">{report.student?.name}</h2>
-                                                    <p className="text-sm text-muted-foreground">Admission No.: {report.student?.admission_number || "-"}</p>
+                                                    <div className="progress-report-section-heading">AFFECTIVE AREAS</div>
+                                                    <table className="progress-report-table">
+                                                        <thead><tr><th>BEHAVIOUR</th><th>RATING</th></tr></thead>
+                                                        <tbody>{["Punctuality","Neatness","Honesty","Cooperation","Attentiveness","Attitude to work","Perseverance","Leadership","Emotional stability"].map(label => <tr key={label}><td>{label}</td><td></td></tr>)}</tbody>
+                                                    </table>
                                                 </div>
-                                                <div className="text-right text-sm">
-                                                    <p className="font-semibold">{report.academic?.session_name}</p>
-                                                    <p className="text-muted-foreground">{report.academic?.term_name}</p>
+                                                <div>
+                                                    <div className="progress-report-section-heading">PSYCHOMOTOR SKILLS</div>
+                                                    <table className="progress-report-table">
+                                                        <thead><tr><th>SKILL</th><th>RATING</th></tr></thead>
+                                                        <tbody>{["Handwriting","Verbal fluency","Games and sports","Drawing and painting","Tool handling"].map(label => <tr key={label}><td>{label}</td><td></td></tr>)}</tbody>
+                                                    </table>
                                                 </div>
                                             </div>
-                                            <div className="p-4 sm:p-6">
-                                                <p className="mb-3 text-sm font-semibold">Subject Results</p>
-                                                <table className="w-full text-sm border-collapse">
-                                                    <thead><tr><th className="border p-2 text-left">S/N</th><th className="border p-2 text-left">Subject</th><th className="border p-2">CA</th><th className="border p-2">Exam</th><th className="border p-2">Total</th><th className="border p-2">Grade</th><th className="border p-2 text-left">Remark</th></tr></thead>
-                                                    <tbody>{(report.results || []).map((item, i) => <tr key={item.subject_name + i}><td className="border p-2">{i + 1}</td><td className="border p-2">{item.subject_name}</td><td className="border p-2 text-center">{item.ca_score ?? "-"}</td><td className="border p-2 text-center">{item.exam_score ?? "-"}</td><td className="border p-2 text-center">{item.total_score ?? "-"}</td><td className="border p-2 text-center">{item.grade || "-"}</td><td className="border p-2">{item.remark || "-"}</td></tr>)}</tbody>
-                                                </table>
-                                                <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-                                                    <div className="rounded border p-3"><p className="text-muted-foreground">Subjects</p><p className="font-bold text-lg">{report.summary?.number_of_subjects ?? report.results?.length ?? 0}</p></div>
-                                                    <div className="rounded border p-3"><p className="text-muted-foreground">Total Score</p><p className="font-bold text-lg">{report.summary?.total_score ?? "-"}</p></div>
-                                                    <div className="rounded border p-3"><p className="text-muted-foreground">Average Score</p><p className="font-bold text-lg">{Number(report.summary?.average_score ?? 0).toFixed(2)}</p></div>
-                                                </div>
-                                                <ResultReportFooter />
+
+                                            <div className="progress-report-comments">
+                                                <div><strong>CLASS TEACHER'S COMMENT:</strong><span></span></div>
+                                                <div><strong>PRINCIPAL'S COMMENT:</strong><span></span></div>
+                                                <div><strong>VERDICT / NEXT CLASS:</strong><span></span></div>
                                             </div>
+                                            <div className="progress-report-signatures">
+                                                <div><span></span><strong>CLASS TEACHER'S SIGNATURE & DATE</strong></div>
+                                                <div><span></span><strong>PRINCIPAL'S SIGNATURE & DATE</strong></div>
+                                            </div>
+                                            <p className="progress-report-generated">Generated electronically by EduProw</p>
                                         </div>
                                     </section>
                                 ))}
