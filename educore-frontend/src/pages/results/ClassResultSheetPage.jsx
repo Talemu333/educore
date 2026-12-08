@@ -730,7 +730,7 @@ function ClassResultSheetPage() {
                         {bulkReports.length > 0 && (
                             <div className="bulk-student-results-print">
                                 {bulkReports.map((report, index) => (
-                                    <section className="bulk-student-result-page printable-result student-academic-report" key={report.student?.id || report.student?.student_id || index}>
+                                    <section className="bulk-student-result-page student-academic-report" key={report.student?.id || report.student?.student_id || index}>
                                         <div className="rounded-xl border bg-background shadow-sm">
                                             <SchoolReportHeader />
                                             <div className="border-b p-4 sm:p-6 flex justify-between gap-4">
