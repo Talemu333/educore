@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { getStudentResultReport } from "@/services/resultService";
+import ResultReportFooter from "@/components/results/ResultReportFooter";
 import { Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -50,6 +52,10 @@ function ClassResultSheetPage() {
         setArmId
 
     ] = useState("");
+
+    const [bulkReports, setBulkReports] = useState([]);
+    const [isPreparingBulk, setIsPreparingBulk] = useState(false);
+    const [bulkError, setBulkError] = useState("");
 
 
     const {
@@ -684,6 +690,79 @@ function ClassResultSheetPage() {
                     <>
 
 
+                        {/* Bulk individual student reports */}
+
+                        <div className="flex flex-wrap justify-end gap-2 print:hidden">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={isPreparingBulk || !resultSheet.results?.length}
+                                onClick={async () => {
+                                    setIsPreparingBulk(true);
+                                    setBulkError("");
+                                    setBulkReports([]);
+                                    try {
+                                        const reports = await Promise.all(
+                                            resultSheet.results.map((student) =>
+                                                getStudentResultReport(student.student_id, sessionId, termId)
+                                            )
+                                        );
+                                        setBulkReports(reports.filter(Boolean));
+                                    } catch (err) {
+                                        setBulkError(err?.response?.data?.message || "Unable to prepare all student results. Please try again.");
+                                    } finally {
+                                        setIsPreparingBulk(false);
+                                    }
+                                }}
+                            >
+                                <Printer className="mr-2 h-4 w-4" />
+                                {isPreparingBulk ? "Preparing Results..." : "Prepare All Student Results"}
+                            </Button>
+                            {bulkReports.length > 0 && (
+                                <Button type="button" onClick={() => window.print()}>
+                                    <Printer className="mr-2 h-4 w-4" />
+                                    Print All ({bulkReports.length})
+                                </Button>
+                            )}
+                        </div>
+                        {bulkError && <p className="text-sm text-destructive print:hidden">{bulkError}</p>}
+
+                        {bulkReports.length > 0 && (
+                            <div className="bulk-student-results-print">
+                                {bulkReports.map((report, index) => (
+                                    <section className="bulk-student-result-page printable-result student-academic-report" key={report.student?.id || report.student?.student_id || index}>
+                                        <div className="rounded-xl border bg-background shadow-sm">
+                                            <SchoolReportHeader />
+                                            <div className="border-b p-4 sm:p-6 flex justify-between gap-4">
+                                                <div>
+                                                    <p className="text-sm font-semibold" style={{ color: "#1D4ED8" }}>Academic performance summary</p>
+                                                    <h2 className="mt-1 text-lg font-bold">{report.student?.name}</h2>
+                                                    <p className="text-sm text-muted-foreground">Admission No.: {report.student?.admission_number || "-"}</p>
+                                                </div>
+                                                <div className="text-right text-sm">
+                                                    <p className="font-semibold">{report.academic?.session_name}</p>
+                                                    <p className="text-muted-foreground">{report.academic?.term_name}</p>
+                                                </div>
+                                            </div>
+                                            <div className="p-4 sm:p-6">
+                                                <p className="mb-3 text-sm font-semibold">Subject Results</p>
+                                                <table className="w-full text-sm border-collapse">
+                                                    <thead><tr><th className="border p-2 text-left">S/N</th><th className="border p-2 text-left">Subject</th><th className="border p-2">CA</th><th className="border p-2">Exam</th><th className="border p-2">Total</th><th className="border p-2">Grade</th><th className="border p-2 text-left">Remark</th></tr></thead>
+                                                    <tbody>{(report.results || []).map((item, i) => <tr key={item.subject_name + i}><td className="border p-2">{i + 1}</td><td className="border p-2">{item.subject_name}</td><td className="border p-2 text-center">{item.ca_score ?? "-"}</td><td className="border p-2 text-center">{item.exam_score ?? "-"}</td><td className="border p-2 text-center">{item.total_score ?? "-"}</td><td className="border p-2 text-center">{item.grade || "-"}</td><td className="border p-2">{item.remark || "-"}</td></tr>)}</tbody>
+                                                </table>
+                                                <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
+                                                    <div className="rounded border p-3"><p className="text-muted-foreground">Subjects</p><p className="font-bold text-lg">{report.summary?.number_of_subjects ?? report.results?.length ?? 0}</p></div>
+                                                    <div className="rounded border p-3"><p className="text-muted-foreground">Total Score</p><p className="font-bold text-lg">{report.summary?.total_score ?? "-"}</p></div>
+                                                    <div className="rounded border p-3"><p className="text-muted-foreground">Average Score</p><p className="font-bold text-lg">{Number(report.summary?.average_score ?? 0).toFixed(2)}</p></div>
+                                                </div>
+                                                <ResultReportFooter />
+                                            </div>
+                                        </div>
+                                    </section>
+                                ))}
+                            </div>
+                        )}
+
                         {/* Print Button */}
 
                         <div className="flex justify-end print:hidden">
@@ -911,11 +990,7 @@ function ClassResultSheetPage() {
 
                                                             </th>
 
-                                                            <th className="px-4 py-3 text-center">
-
-                                                                Position
-
-                                                            </th>
+                                                            
 
                                                         </tr>
 
@@ -1011,16 +1086,7 @@ function ClassResultSheetPage() {
                                                                         </td>
 
 
-                                                                        <td className="px-4 py-3 text-center font-bold">
-
-                                                                            {
-                                                                                formatPosition(
-                                                                                    student
-                                                                                        .overall_position
-                                                                                )
-                                                                            }
-
-                                                                        </td>
+                                                                        
 
                                                                     </tr>
 
