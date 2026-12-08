@@ -993,16 +993,7 @@ function StudentResultsTab({
                                                 </th>
 
 
-                                                <th className="
-                                                    whitespace-nowrap
-                                                    px-4
-                                                    py-3
-                                                    text-center
-                                                ">
-
-                                                    Position
-
-                                                </th>
+                                                
 
 
                                                 <th className="
@@ -1125,19 +1116,7 @@ function StudentResultsTab({
                                                             </td>
 
 
-                                                            <td className="
-                                                                px-4
-                                                                py-3
-                                                                text-center
-                                                            ">
-
-                                                                {
-                                                                    formatPosition(
-                                                                        result.position
-                                                                    )
-                                                                }
-
-                                                            </td>
+                                                            
 
 
                                                             <td className="
@@ -1295,41 +1274,6 @@ function StudentResultsTab({
                                                         .summary
                                                         .average_score
                                                 ).toFixed(2)
-                                            }
-
-                                        </p>
-
-                                    </div>
-
-
-                                    {/* POSITION */}
-
-                                    <div className="
-                                        rounded-lg
-                                        border
-                                        bg-background
-                                        p-4
-                                    ">
-
-                                        <p className="text-sm text-muted-foreground">
-
-                                            Overall Position
-
-                                        </p>
-
-
-                                        <p className="
-                                            mt-2
-                                            text-2xl
-                                            font-bold
-                                        ">
-
-                                            {
-                                                formatPosition(
-                                                    report
-                                                        .summary
-                                                        .overall_position
-                                                )
                                             }
 
                                         </p>
