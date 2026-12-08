@@ -43,7 +43,7 @@ function SchoolReportHeader() {
             {headName ? <p className="mt-2 text-center text-xs">Head of School: {headName}</p> : null}
             <div className="mt-3 text-center">
                 <span className="inline-block border px-5 py-1 text-sm font-bold uppercase tracking-widest" style={{ borderColor: accent, color: accent }}>
-                    Student Academic Report
+                    Progress Report
                 </span>
             </div>
         </header>
