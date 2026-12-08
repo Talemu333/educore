@@ -1353,3 +1353,26 @@ textarea:focus {
     background: var(--dashboard-primary);
     color: var(--dashboard-primary-foreground);
 }
+
+
+/* Bulk printing: each student's complete report begins on a fresh sheet. */
+@media print {
+    .hide-for-bulk-print { display: none !important; }
+    .bulk-student-results-print { display: block !important; }
+    .bulk-student-result-page {
+        display: block !important;
+        break-after: page !important;
+        page-break-after: always !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+    .bulk-student-result-page:last-child {
+        break-after: auto !important;
+        page-break-after: auto !important;
+    }
+    .bulk-student-result-page > div {
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+}
