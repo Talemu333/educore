@@ -692,11 +692,7 @@ function DetailedClassResultSheetPage() {
 
                                                 </th>
 
-                                                <th className="px-4 py-3 text-center">
-
-                                                    Position
-
-                                                </th>
+                                                
 
                                             </tr>
 
@@ -820,19 +816,7 @@ function DetailedClassResultSheetPage() {
                                                             </td>
 
 
-                                                            <td className="px-4 py-3 text-center font-bold">
-
-                                                                {
-
-                                                                    formatPosition(
-
-                                                                        student.overall_position
-
-                                                                    )
-
-                                                                }
-
-                                                            </td>
+                                                            
 
                                                         </tr>
 
