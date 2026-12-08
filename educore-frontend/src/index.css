@@ -1353,29 +1353,3 @@ textarea:focus {
     background: var(--dashboard-primary);
     color: var(--dashboard-primary-foreground);
 }
-
-
-/* Keep individual student reports in normal document flow when printing.
-   The generic .printable-result rule positions reports absolutely; long
-   absolutely-positioned content can paginate incorrectly in browser PDF
-   output, leaving the first page blank or moving content to a later page. */
-@media print {
-    .printable-result.student-academic-report {
-        position: static !important;
-        inset: auto !important;
-        display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: visible !important;
-        break-before: auto !important;
-        page-break-before: auto !important;
-    }
-
-    .student-academic-report,
-    .student-academic-report > div {
-        transform: none !important;
-        overflow: visible !important;
-    }
-}
