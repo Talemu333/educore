@@ -1454,7 +1454,7 @@ textarea:focus {
     }
 
     .bulk-student-result-page .p-4,
-    .bulk-student-result-page .sm\\:p-6,
+    .bulk-student-result-page [class*="sm:p-6"],
     .bulk-student-result-page .p-3 {
         padding: 2mm !important;
     }
