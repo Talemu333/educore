@@ -702,12 +702,18 @@ function ClassResultSheetPage() {
                                     setBulkError("");
                                     setBulkReports([]);
                                     try {
-                                        const reports = await Promise.all(
-                                            resultSheet.results.map((student) =>
-                                                getStudentResultReport(student.student_id, sessionId, termId)
-                                            )
-                                        );
-                                        setBulkReports(reports.filter(Boolean));
+                                        const reports = [];
+                                        // Fetch in small batches to avoid flooding the API for large classes.
+                                        for (let start = 0; start < resultSheet.results.length; start += 5) {
+                                            const batch = resultSheet.results.slice(start, start + 5);
+                                            const batchReports = await Promise.all(
+                                                batch.map((student) =>
+                                                    getStudentResultReport(student.student_id, sessionId, termId)
+                                                )
+                                            );
+                                            reports.push(...batchReports.filter(Boolean));
+                                        }
+                                        setBulkReports(reports);
                                     } catch (err) {
                                         setBulkError(err?.response?.data?.message || "Unable to prepare all student results. Please try again.");
                                     } finally {
