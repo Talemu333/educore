@@ -790,7 +790,7 @@ function ClassResultSheetPage() {
 
                         {/* Printable Area */}
 
-                        <div className="printable-result">
+                        <div className={`printable-result ${bulkReports.length ? "hide-for-bulk-print" : ""}`}>
 
                             <div className="rounded-xl border bg-background shadow-sm print:border-0 print:shadow-none">
 
