@@ -76,9 +76,78 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
 
 const updatePositions = async (teacherAssignmentId,sessionId,termId,schoolId,client=pool) => { const r=await client.query(`WITH ranked AS (SELECT sr.id,DENSE_RANK() OVER(ORDER BY sr.total_score DESC) position FROM student_results sr JOIN students s ON s.id=sr.student_id JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id JOIN teachers tch ON tch.id=ta.teacher_id JOIN users u ON u.id=tch.user_id WHERE sr.teacher_assignment_id=$1 AND sr.session_id=$2 AND sr.term_id=$3 AND s.school_id=$4 AND u.school_id=$4) UPDATE student_results sr SET position=ranked.position FROM ranked WHERE sr.id=ranked.id RETURNING sr.id,sr.student_id,sr.total_score,sr.position`,[teacherAssignmentId,sessionId,termId,schoolId]); return r.rows; };
 
-const getStudentResultReport = async (studentId,sessionId,termId,schoolId) => { const r=await pool.query(`SELECT s.id student_id,s.admission_number,se.class_id,se.arm_id,CONCAT(s.surname,' ',s.first_name,CASE WHEN s.middle_name IS NOT NULL AND s.middle_name<>'' THEN ' '||s.middle_name ELSE '' END) student_name,c.class_name,a.arm_name,ac.session_name,t.term_name,sub.subject_name,sr.ca_score,sr.exam_score,sr.total_score,sr.grade,sr.remark,sr.position FROM student_results sr JOIN students s ON sr.student_id=s.id JOIN teacher_assignments ta ON sr.teacher_assignment_id=ta.id JOIN teachers tch ON tch.id=ta.teacher_id JOIN users u ON u.id=tch.user_id JOIN subjects sub ON ta.subject_id=sub.id JOIN student_enrollments se ON se.student_id=s.id AND se.session_id=sr.session_id AND se.class_id=ta.class_id AND (se.arm_id=ta.arm_id OR (se.arm_id IS NULL AND ta.arm_id IS NULL)) JOIN classes c ON se.class_id=c.id LEFT JOIN arms a ON se.arm_id=a.id JOIN academic_sessions ac ON sr.session_id=ac.id JOIN terms t ON sr.term_id=t.id WHERE sr.student_id=$1 AND sr.session_id=$2 AND sr.term_id=$3 AND s.school_id=$4 AND u.school_id=$4 ORDER BY sub.subject_name`,[studentId,sessionId,termId,schoolId]); return r.rows; };
+const getStudentResultReport = async (studentId,sessionId,termId,schoolId) => {
+    // A saved result belongs to the class/arm on its teacher assignment.
+    // Do not require a matching enrollment row: transfers or legacy/missing
+    // enrollment records must not hide results already saved for this student.
+    const r = await pool.query(`
+        SELECT
+            s.id AS student_id,
+            s.admission_number,
+            ta.class_id,
+            ta.arm_id,
+            CONCAT(s.surname,' ',s.first_name,
+                CASE WHEN s.middle_name IS NOT NULL AND s.middle_name<>'' THEN ' '||s.middle_name ELSE '' END
+            ) AS student_name,
+            c.class_name,
+            a.arm_name,
+            ac.session_name,
+            t.term_name,
+            sub.subject_name,
+            sr.ca_score,
+            sr.exam_score,
+            sr.total_score,
+            sr.grade,
+            sr.remark,
+            sr.position
+        FROM student_results sr
+        JOIN students s ON s.id=sr.student_id AND s.school_id=$4
+        JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id
+        JOIN teachers tch ON tch.id=ta.teacher_id
+        JOIN users u ON u.id=tch.user_id AND u.school_id=$4
+        JOIN subjects sub ON sub.id=ta.subject_id
+        JOIN classes c ON c.id=ta.class_id AND c.school_id=$4
+        LEFT JOIN arms a ON a.id=ta.arm_id
+        JOIN academic_sessions ac ON ac.id=sr.session_id
+        JOIN terms t ON t.id=sr.term_id
+        WHERE sr.student_id=$1
+          AND sr.session_id=$2
+          AND sr.term_id=$3
+        ORDER BY sub.subject_name
+    `,[studentId,sessionId,termId,schoolId]);
+    return r.rows;
+};
 
-const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) => { const r=await pool.query(`WITH student_totals AS (SELECT sr.student_id,SUM(sr.total_score) total_score,COUNT(sr.id) number_of_subjects,ROUND(AVG(sr.total_score),2) average_score FROM student_results sr JOIN teacher_assignments ta ON sr.teacher_assignment_id=ta.id JOIN students s ON s.id=sr.student_id JOIN teachers tch ON tch.id=ta.teacher_id JOIN users u ON u.id=tch.user_id JOIN student_enrollments se ON se.student_id=sr.student_id AND se.session_id=sr.session_id AND se.class_id=ta.class_id AND (se.arm_id=ta.arm_id OR (se.arm_id IS NULL AND ta.arm_id IS NULL)) WHERE ta.class_id=$1 AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL)) AND sr.session_id=$3 AND sr.term_id=$4 AND se.enrollment_status='Active' AND s.school_id=$5 AND u.school_id=$5 GROUP BY sr.student_id) SELECT student_id,total_score,number_of_subjects,average_score,DENSE_RANK() OVER(ORDER BY average_score DESC,total_score DESC) overall_position FROM student_totals ORDER BY overall_position,student_id`,[classId,armId,sessionId,termId,schoolId]); return r.rows; };
+const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) => {
+    // Rank saved results by the class/arm recorded on each assignment.
+    // Enrollment joins incorrectly excluded students with incomplete or legacy enrollments.
+    const r = await pool.query(`
+        WITH student_totals AS (
+            SELECT
+                sr.student_id,
+                SUM(sr.total_score) AS total_score,
+                COUNT(sr.id) AS number_of_subjects,
+                ROUND(AVG(sr.total_score),2) AS average_score
+            FROM student_results sr
+            JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id
+            JOIN students s ON s.id=sr.student_id AND s.school_id=$5
+            JOIN teachers tch ON tch.id=ta.teacher_id
+            JOIN users u ON u.id=tch.user_id AND u.school_id=$5
+            JOIN classes c ON c.id=ta.class_id AND c.school_id=$5
+            WHERE ta.class_id=$1
+              AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL))
+              AND sr.session_id=$3
+              AND sr.term_id=$4
+            GROUP BY sr.student_id
+        )
+        SELECT
+            student_id,total_score,number_of_subjects,average_score,
+            DENSE_RANK() OVER(ORDER BY average_score DESC,total_score DESC) AS overall_position
+        FROM student_totals
+        ORDER BY overall_position,student_id
+    `,[classId,armId,sessionId,termId,schoolId]);
+    return r.rows;
+};
 
 const getClassResultSheet = async (classId,armId,sessionId,termId,schoolId) => { const r=await pool.query(`SELECT s.id student_id,s.admission_number,CONCAT(s.surname,' ',s.first_name,CASE WHEN s.middle_name IS NOT NULL AND s.middle_name<>'' THEN ' '||s.middle_name ELSE '' END) student_name,COUNT(sr.id) number_of_subjects,SUM(sr.total_score) total_score,ROUND(AVG(sr.total_score),2) average_score FROM students s JOIN student_enrollments se ON se.student_id=s.id LEFT JOIN student_results sr ON sr.student_id=s.id AND sr.session_id=$3 AND sr.term_id=$4 LEFT JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id AND ta.class_id=$1 AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL)) JOIN users u ON u.id=s.user_id WHERE se.class_id=$1 AND (se.arm_id=$2 OR (se.arm_id IS NULL AND $2 IS NULL)) AND se.session_id=$3 AND se.enrollment_status='Active' AND s.school_id=$5 AND u.school_id=$5 GROUP BY s.id,s.admission_number,s.surname,s.first_name,s.middle_name ORDER BY average_score DESC NULLS LAST,total_score DESC NULLS LAST,student_name`,[classId,armId,sessionId,termId,schoolId]); return r.rows; };
 
