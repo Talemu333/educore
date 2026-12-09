@@ -126,7 +126,7 @@ const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) 
             SELECT
                 sr.student_id,
                 SUM(sr.total_score) AS total_score,
-                COUNT(sr.id) AS number_of_subjects,
+                COUNT(sr.total_score) AS number_of_subjects,
                 ROUND(AVG(sr.total_score),2) AS average_score
             FROM student_results sr
             JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id
@@ -138,6 +138,7 @@ const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) 
               AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL))
               AND sr.session_id=$3
               AND sr.term_id=$4
+              AND sr.total_score IS NOT NULL
             GROUP BY sr.student_id
         )
         SELECT
@@ -158,8 +159,8 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
                 CASE WHEN s.middle_name IS NOT NULL AND s.middle_name <> ''
                     THEN ' ' || s.middle_name ELSE '' END
             ) AS student_name,
-            COUNT(sr.id) AS number_of_subjects,
-            SUM(sr.total_score) AS total_score,
+            COUNT(sr.total_score) AS number_of_subjects,
+            COALESCE(SUM(sr.total_score), 0) AS total_score,
             ROUND(AVG(sr.total_score), 2) AS average_score
         FROM students s
         LEFT JOIN LATERAL (
