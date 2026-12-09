@@ -1700,3 +1700,24 @@ textarea:focus {
         font-weight: 700 !important;
     }
 }
+
+
+/* Admin single-student printing uses the exact same A4 report component as bulk printing. */
+.single-student-progress-print { display: none; }
+@media print {
+    body * { visibility: hidden !important; }
+    .single-student-progress-print,
+    .single-student-progress-print * { visibility: visible !important; }
+    .single-student-progress-print {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .single-student-progress-print .bulk-student-result-page {
+        break-after: auto !important;
+        page-break-after: auto !important;
+    }
+}
