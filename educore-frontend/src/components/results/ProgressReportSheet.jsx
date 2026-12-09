@@ -31,7 +31,7 @@ function ProgressReportSheet({ report, numberInClass }) {
             <div className="progress-report-summary">
                 <div><strong>NUMBER OF SUBJECTS:</strong> {report.summary?.number_of_subjects ?? report.results?.length ?? 0}</div>
                 <div><strong>TOTAL SCORE:</strong> {report.summary?.total_score ?? "-"}</div>
-                <div><strong>AVERAGE:</strong> {Number(report.summary?.average_score ?? 0).toFixed(2)}%</div>
+                <div><strong>AVERAGE:</strong> {Number(report.summary?.average_score ?? 0).toFixed(2)}</div>
                 <div><strong>NO. IN CLASS:</strong> {numberInClass ?? "-"}</div>
             </div>
             <div className="progress-report-assessments">
