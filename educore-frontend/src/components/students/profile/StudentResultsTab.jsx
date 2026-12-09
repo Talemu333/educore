@@ -617,7 +617,7 @@ function StudentResultsTab({
                         PRINTABLE RESULT
                     ===================================== */}
 
-                    <div className="printable-result student-academic-report">
+                    <div className="printable-result student-academic-report hidden">
 
 
                         <div className="
