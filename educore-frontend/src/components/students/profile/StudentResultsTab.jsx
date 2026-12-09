@@ -13,6 +13,7 @@ import { useSessions } from "@/hooks/useSessions";
 import { useTerms } from "@/hooks/useTerms";
 
 import SchoolReportHeader from "@/components/results/SchoolReportHeader";
+import ProgressReportSheet from "@/components/results/ProgressReportSheet";
 
 import ResultReportFooter from "@/components/results/ResultReportFooter";
 
@@ -605,6 +606,12 @@ function StudentResultsTab({
 
                     </div>
 
+
+                    <div className="single-student-progress-print">
+                        <section className="bulk-student-result-page student-academic-report">
+                            <ProgressReportSheet report={report} numberInClass={null} />
+                        </section>
+                    </div>
 
                     {/* =====================================
                         PRINTABLE RESULT
