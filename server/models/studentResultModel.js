@@ -186,6 +186,22 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
                   s.class_id = $1
                   AND s.arm_id IS NOT DISTINCT FROM $2
               )
+              OR EXISTS (
+                  SELECT 1
+                  FROM student_results saved_result
+                  JOIN teacher_assignments saved_assignment
+                    ON saved_assignment.id = saved_result.teacher_assignment_id
+                  JOIN teachers saved_teacher
+                    ON saved_teacher.id = saved_assignment.teacher_id
+                  JOIN users saved_teacher_user
+                    ON saved_teacher_user.id = saved_teacher.user_id
+                   AND saved_teacher_user.school_id = $5
+                  WHERE saved_result.student_id = s.id
+                    AND saved_result.session_id = $3
+                    AND saved_result.term_id = $4
+                    AND saved_assignment.class_id = $1
+                    AND saved_assignment.arm_id IS NOT DISTINCT FROM $2
+              )
           )
         GROUP BY s.id, s.admission_number, s.surname, s.first_name, s.middle_name
         ORDER BY average_score DESC NULLS LAST, total_score DESC NULLS LAST, student_name
