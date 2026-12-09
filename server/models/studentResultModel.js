@@ -163,7 +163,6 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
               AND enrollment.session_id = $3
               AND enrollment.class_id = $1
               AND enrollment.arm_id IS NOT DISTINCT FROM $2
-              AND enrollment.enrollment_status = 'Active'
             ORDER BY enrollment.id DESC
             LIMIT 1
         ) active_enrollment ON TRUE
@@ -182,7 +181,6 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
                AND teacher_user.school_id = $5
          )
         WHERE s.school_id = $5
-          AND LOWER(COALESCE(s.status, 'active')) = 'active'
           AND (
               active_enrollment.id IS NOT NULL
               OR (
