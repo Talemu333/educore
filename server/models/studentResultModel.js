@@ -149,7 +149,65 @@ const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) 
     return r.rows;
 };
 
-const getClassResultSheet = async (classId,armId,sessionId,termId,schoolId) => { const r=await pool.query(`SELECT s.id student_id,s.admission_number,CONCAT(s.surname,' ',s.first_name,CASE WHEN s.middle_name IS NOT NULL AND s.middle_name<>'' THEN ' '||s.middle_name ELSE '' END) student_name,COUNT(sr.id) number_of_subjects,SUM(sr.total_score) total_score,ROUND(AVG(sr.total_score),2) average_score FROM students s JOIN student_enrollments se ON se.student_id=s.id LEFT JOIN student_results sr ON sr.student_id=s.id AND sr.session_id=$3 AND sr.term_id=$4 LEFT JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id AND ta.class_id=$1 AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL)) JOIN users u ON u.id=s.user_id WHERE se.class_id=$1 AND (se.arm_id=$2 OR (se.arm_id IS NULL AND $2 IS NULL)) AND se.session_id=$3 AND se.enrollment_status='Active' AND s.school_id=$5 AND u.school_id=$5 GROUP BY s.id,s.admission_number,s.surname,s.first_name,s.middle_name ORDER BY average_score DESC NULLS LAST,total_score DESC NULLS LAST,student_name`,[classId,armId,sessionId,termId,schoolId]); return r.rows; };
+const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) => {
+    const r = await pool.query(\`
+        SELECT
+            s.id AS student_id,
+            s.admission_number,
+            CONCAT(s.surname, ' ', s.first_name,
+                CASE WHEN s.middle_name IS NOT NULL AND s.middle_name <> ''
+                    THEN ' ' || s.middle_name ELSE '' END
+            ) AS student_name,
+            COUNT(sr.id) AS number_of_subjects,
+            SUM(sr.total_score) AS total_score,
+            ROUND(AVG(sr.total_score), 2) AS average_score
+        FROM students s
+        LEFT JOIN LATERAL (
+            SELECT enrollment.id
+            FROM student_enrollments enrollment
+            WHERE enrollment.student_id = s.id
+              AND enrollment.session_id = $3
+              AND enrollment.class_id = $1
+              AND enrollment.arm_id IS NOT DISTINCT FROM $2
+              AND enrollment.enrollment_status = 'Active'
+            ORDER BY enrollment.id DESC
+            LIMIT 1
+        ) active_enrollment ON TRUE
+        LEFT JOIN student_results sr
+          ON sr.student_id = s.id
+         AND sr.session_id = $3
+         AND sr.term_id = $4
+         AND EXISTS (
+             SELECT 1
+             FROM teacher_assignments ta
+             JOIN teachers tch ON tch.id = ta.teacher_id
+             JOIN users teacher_user ON teacher_user.id = tch.user_id
+             WHERE ta.id = sr.teacher_assignment_id
+               AND ta.class_id = $1
+               AND ta.arm_id IS NOT DISTINCT FROM $2
+               AND teacher_user.school_id = $5
+         )
+        WHERE s.school_id = $5
+          AND LOWER(COALESCE(s.status, 'active')) = 'active'
+          AND (
+              active_enrollment.id IS NOT NULL
+              OR (
+                  s.class_id = $1
+                  AND s.arm_id IS NOT DISTINCT FROM $2
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM student_enrollments any_active_enrollment
+                      WHERE any_active_enrollment.student_id = s.id
+                        AND any_active_enrollment.session_id = $3
+                        AND any_active_enrollment.enrollment_status = 'Active'
+                  )
+              )
+          )
+        GROUP BY s.id, s.admission_number, s.surname, s.first_name, s.middle_name
+        ORDER BY average_score DESC NULLS LAST, total_score DESC NULLS LAST, student_name
+    \`, [classId, armId, sessionId, termId, schoolId]);
+    return r.rows;
+};
 
 const getClassBroadsheet = async (classId,armId,sessionId,termId,schoolId) => { const r=await pool.query(`SELECT s.id student_id,s.admission_number,CONCAT(s.surname,' ',s.first_name,CASE WHEN s.middle_name IS NOT NULL AND s.middle_name<>'' THEN ' '||s.middle_name ELSE '' END) student_name,sub.id subject_id,sub.subject_name,sr.total_score FROM student_results sr JOIN students s ON s.id=sr.student_id JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id JOIN teachers tch ON tch.id=ta.teacher_id JOIN users u ON u.id=tch.user_id JOIN subjects sub ON sub.id=ta.subject_id JOIN student_enrollments se ON se.student_id=s.id AND se.class_id=ta.class_id AND se.session_id=sr.session_id AND (se.arm_id=ta.arm_id OR (se.arm_id IS NULL AND ta.arm_id IS NULL)) WHERE ta.class_id=$1 AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL)) AND sr.session_id=$3 AND sr.term_id=$4 AND se.enrollment_status='Active' AND s.school_id=$5 AND u.school_id=$5 ORDER BY s.surname,s.first_name,sub.subject_name`,[classId,armId,sessionId,termId,schoolId]); return r.rows; };
 
