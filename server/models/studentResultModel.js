@@ -143,7 +143,40 @@ const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) 
 };
 
 const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) => {
-    const r = await pool.query(\`
+    // The class selector intentionally hides duplicate class names. Some
+    // legacy students/enrollments may still reference another class record
+    // with the same class name (and a matching arm name). Include those
+    // equivalent records so the result sheet matches the full class register.
+    // Every lookup remains scoped to the authenticated school.
+    const r = await pool.query(`
+        WITH selected_class AS (
+            SELECT id, class_name
+            FROM classes
+            WHERE id = $1 AND school_id = $5
+        ),
+        equivalent_classes AS (
+            SELECT c.id
+            FROM classes c
+            JOIN selected_class selected
+              ON LOWER(REGEXP_REPLACE(BTRIM(c.class_name), '[[:space:]]+', ' ', 'g')) =
+                 LOWER(REGEXP_REPLACE(BTRIM(selected.class_name), '[[:space:]]+', ' ', 'g'))
+            WHERE c.school_id = $5
+        ),
+        selected_arm AS (
+            SELECT arm_name
+            FROM arms
+            WHERE id = $2
+              AND school_id = $5
+        ),
+        equivalent_arms AS (
+            SELECT a.id
+            FROM arms a
+            JOIN equivalent_classes ec ON ec.id = a.class_id
+            CROSS JOIN selected_arm selected
+            WHERE a.school_id = $5
+              AND LOWER(REGEXP_REPLACE(BTRIM(a.arm_name), '[[:space:]]+', ' ', 'g')) =
+                  LOWER(REGEXP_REPLACE(BTRIM(selected.arm_name), '[[:space:]]+', ' ', 'g'))
+        )
         SELECT
             s.id AS student_id,
             s.admission_number,
@@ -160,8 +193,11 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
             FROM student_enrollments enrollment
             WHERE enrollment.student_id = s.id
               AND enrollment.session_id = $3
-              AND enrollment.class_id = $1
-              AND enrollment.arm_id IS NOT DISTINCT FROM $2
+              AND enrollment.class_id IN (SELECT id FROM equivalent_classes)
+              AND (
+                  ($2 IS NULL AND enrollment.arm_id IS NULL)
+                  OR enrollment.arm_id IN (SELECT id FROM equivalent_arms)
+              )
             ORDER BY enrollment.id DESC
             LIMIT 1
         ) active_enrollment ON TRUE
@@ -175,16 +211,22 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
              JOIN teachers tch ON tch.id = ta.teacher_id
              JOIN users teacher_user ON teacher_user.id = tch.user_id
              WHERE ta.id = sr.teacher_assignment_id
-               AND ta.class_id = $1
-               AND ta.arm_id IS NOT DISTINCT FROM $2
+               AND ta.class_id IN (SELECT id FROM equivalent_classes)
+               AND (
+                   ($2 IS NULL AND ta.arm_id IS NULL)
+                   OR ta.arm_id IN (SELECT id FROM equivalent_arms)
+               )
                AND teacher_user.school_id = $5
          )
         WHERE s.school_id = $5
           AND (
               active_enrollment.id IS NOT NULL
               OR (
-                  s.class_id = $1
-                  AND s.arm_id IS NOT DISTINCT FROM $2
+                  s.class_id IN (SELECT id FROM equivalent_classes)
+                  AND (
+                      ($2 IS NULL AND s.arm_id IS NULL)
+                      OR s.arm_id IN (SELECT id FROM equivalent_arms)
+                  )
               )
               OR EXISTS (
                   SELECT 1
@@ -199,13 +241,16 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
                   WHERE saved_result.student_id = s.id
                     AND saved_result.session_id = $3
                     AND saved_result.term_id = $4
-                    AND saved_assignment.class_id = $1
-                    AND saved_assignment.arm_id IS NOT DISTINCT FROM $2
+                    AND saved_assignment.class_id IN (SELECT id FROM equivalent_classes)
+                    AND (
+                        ($2 IS NULL AND saved_assignment.arm_id IS NULL)
+                        OR saved_assignment.arm_id IN (SELECT id FROM equivalent_arms)
+                    )
               )
           )
         GROUP BY s.id, s.admission_number, s.surname, s.first_name, s.middle_name
         ORDER BY average_score DESC NULLS LAST, total_score DESC NULLS LAST, student_name
-    \`, [classId, armId, sessionId, termId, schoolId]);
+    `, [classId, armId, sessionId, termId, schoolId]);
     return r.rows;
 };
 
