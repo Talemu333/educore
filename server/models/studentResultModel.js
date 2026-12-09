@@ -58,14 +58,7 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
               active_enrollment.id IS NOT NULL
               OR (
                   s.class_id = ta.class_id
-                  AND (ta.arm_id IS NULL OR s.arm_id = ta.arm_id)
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM student_enrollments any_active_enrollment
-                      WHERE any_active_enrollment.student_id = s.id
-                        AND any_active_enrollment.session_id = ta.session_id
-                        AND any_active_enrollment.enrollment_status = 'Active'
-                  )
+                  AND s.arm_id IS NOT DISTINCT FROM ta.arm_id
               )
           )
         ORDER BY s.surname, s.first_name, s.middle_name;
@@ -195,13 +188,6 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
               OR (
                   s.class_id = $1
                   AND s.arm_id IS NOT DISTINCT FROM $2
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM student_enrollments any_active_enrollment
-                      WHERE any_active_enrollment.student_id = s.id
-                        AND any_active_enrollment.session_id = $3
-                        AND any_active_enrollment.enrollment_status = 'Active'
-                  )
               )
           )
         GROUP BY s.id, s.admission_number, s.surname, s.first_name, s.middle_name
