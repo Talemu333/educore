@@ -697,31 +697,54 @@ function ClassResultSheetPage() {
                             <Button
                                 type="button"
                                 variant="outline"
-                                disabled={isPreparingBulk || !resultSheet.results?.some((student) => Number(student.number_of_subjects) > 0)}
+                                disabled={isPreparingBulk || !resultSheet.results?.length}
                                 onClick={async () => {
                                     setIsPreparingBulk(true);
                                     setBulkError("");
                                     setBulkReports([]);
                                     try {
+                                        const allStudents = resultSheet.results;
                                         const reports = [];
-                                        // Only students with saved subject results have an individual report.
-                                        // A single empty report must not stop the remaining students.
-                                        const studentsWithResults = resultSheet.results.filter(
-                                            (student) => Number(student.number_of_subjects) > 0
-                                        );
-                                        for (let start = 0; start < studentsWithResults.length; start += 5) {
-                                            const batch = studentsWithResults.slice(start, start + 5);
+                                        for (let start = 0; start < allStudents.length; start += 5) {
+                                            const batch = allStudents.slice(start, start + 5);
                                             const batchReports = await Promise.all(
                                                 batch.map(async (student) => {
-                                                    try {
-                                                        return await getStudentResultReport(student.student_id, sessionId, termId);
-                                                    } catch (error) {
-                                                        if (error?.response?.status === 404) return null;
-                                                        throw error;
+                                                    const hasSavedResults = Number(student.number_of_subjects) > 0;
+                                                    if (hasSavedResults) {
+                                                        try {
+                                                            return await getStudentResultReport(student.student_id, sessionId, termId);
+                                                        } catch (error) {
+                                                            if (error?.response?.status !== 404) throw error;
+                                                        }
                                                     }
+
+                                                    // Every registered student gets a report page, even before
+                                                    // any subject scores have been entered or saved.
+                                                    return {
+                                                        student: {
+                                                            id: student.student_id,
+                                                            name: student.student_name,
+                                                            admission_number: student.admission_number,
+                                                            class_name: resultSheet.class?.class_name || selectedClass?.class_name || "-",
+                                                            arm_name: selectedArm?.arm_name || "-"
+                                                        },
+                                                        academic: {
+                                                            session_id: Number(sessionId),
+                                                            session_name: resultSheet.session?.session_name || "",
+                                                            term_id: Number(termId),
+                                                            term_name: resultSheet.term?.term_name || ""
+                                                        },
+                                                        summary: {
+                                                            number_of_subjects: 0,
+                                                            total_score: 0,
+                                                            average_score: 0,
+                                                            overall_position: null
+                                                        },
+                                                        results: []
+                                                    };
                                                 })
                                             );
-                                            reports.push(...batchReports.filter(Boolean));
+                                            reports.push(...batchReports);
                                         }
                                         setBulkReports(reports);
                                     } catch (err) {
