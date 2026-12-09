@@ -2,12 +2,23 @@ const asyncHandler = require("../middlewares/asyncHandler");
 const ApiError = require("../utils/ApiError");
 const studentResultService = require("../services/studentResultService");
 const resultPublicationModel = require("../models/resultPublicationModel");
+const studentModel = require("../models/studentModel");
 
 const getSchoolId = req => Number(req.user?.school_id);
 
 const getPublishedStudentResultReport = asyncHandler(async (req, res) => {
     const schoolId = getSchoolId(req);
-    const studentId = Number(req.user?.student_id || req.params.studentId);
+
+    // Newer accounts store the link on users.student_id. Older accounts may
+    // still have the link on students.user_id. Resolve both shapes in the
+    // active school database so legacy student accounts can view published
+    // results without weakening school isolation.
+    const linkedStudent = req.user?.student_id
+        ? null
+        : await studentModel.getStudentByUserId(req.user?.id, schoolId);
+    const studentId = Number(
+        req.user?.student_id || linkedStudent?.id || req.params.studentId
+    );
     const sessionId = Number(req.params.sessionId);
     const termId = Number(req.params.termId);
 
