@@ -697,7 +697,7 @@ function ClassResultSheetPage() {
                             <Button
                                 type="button"
                                 variant="outline"
-                                disabled={isPreparingBulk || !resultSheet.results?.length}
+                                disabled={isPreparingBulk || !resultSheet.results?.some((student) => Number(student.number_of_subjects) > 0)}
                                 onClick={async () => {
                                     setIsPreparingBulk(true);
                                     setBulkError("");
