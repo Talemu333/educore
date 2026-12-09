@@ -110,26 +110,53 @@ const getStudentResultReport = async (studentId,sessionId,termId,schoolId) => {
     return r.rows;
 };
 
-const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) => {
-    // Rank saved results by the class/arm recorded on each assignment.
-    // Enrollment joins incorrectly excluded students with incomplete or legacy enrollments.
+const getOverallClassRankings = async (classId, armId, sessionId, termId, schoolId) => {
     const r = await pool.query(`
-        WITH student_totals AS (
+        WITH selected_class AS (
+            SELECT id, class_name
+            FROM classes
+            WHERE id = $1 AND school_id = $5
+        ),
+        equivalent_classes AS (
+            SELECT c.id
+            FROM classes c
+            JOIN selected_class selected
+              ON LOWER(REGEXP_REPLACE(BTRIM(c.class_name), '[[:space:]]+', ' ', 'g')) =
+                 LOWER(REGEXP_REPLACE(BTRIM(selected.class_name), '[[:space:]]+', ' ', 'g'))
+            WHERE c.school_id = $5
+        ),
+        selected_arm AS (
+            SELECT arm_name
+            FROM arms
+            WHERE id = $2 AND school_id = $5
+        ),
+        equivalent_arms AS (
+            SELECT a.id
+            FROM arms a
+            JOIN equivalent_classes ec ON ec.id = a.class_id
+            CROSS JOIN selected_arm selected
+            WHERE a.school_id = $5
+              AND LOWER(REGEXP_REPLACE(BTRIM(a.arm_name), '[[:space:]]+', ' ', 'g')) =
+                  LOWER(REGEXP_REPLACE(BTRIM(selected.arm_name), '[[:space:]]+', ' ', 'g'))
+        ),
+        student_totals AS (
             SELECT
                 sr.student_id,
                 SUM(sr.total_score) AS total_score,
                 COUNT(sr.total_score) AS number_of_subjects,
-                ROUND(AVG(sr.total_score),2) AS average_score
+                ROUND(AVG(sr.total_score), 2) AS average_score
             FROM student_results sr
-            JOIN teacher_assignments ta ON ta.id=sr.teacher_assignment_id
-            JOIN students s ON s.id=sr.student_id AND s.school_id=$5
-            JOIN teachers tch ON tch.id=ta.teacher_id
-            JOIN users u ON u.id=tch.user_id AND u.school_id=$5
-            JOIN classes c ON c.id=ta.class_id AND c.school_id=$5
-            WHERE ta.class_id=$1
-              AND (ta.arm_id=$2 OR (ta.arm_id IS NULL AND $2 IS NULL))
-              AND sr.session_id=$3
-              AND sr.term_id=$4
+            JOIN teacher_assignments ta ON ta.id = sr.teacher_assignment_id
+            JOIN students s ON s.id = sr.student_id AND s.school_id = $5
+            JOIN teachers tch ON tch.id = ta.teacher_id
+            JOIN users u ON u.id = tch.user_id AND u.school_id = $5
+            WHERE ta.class_id IN (SELECT id FROM equivalent_classes)
+              AND (
+                  ($2 IS NULL AND ta.arm_id IS NULL)
+                  OR ta.arm_id IN (SELECT id FROM equivalent_arms)
+              )
+              AND sr.session_id = $3
+              AND sr.term_id = $4
               AND sr.total_score IS NOT NULL
             GROUP BY sr.student_id
         )
@@ -138,7 +165,7 @@ const getOverallClassRankings = async (classId,armId,sessionId,termId,schoolId) 
             DENSE_RANK() OVER(ORDER BY average_score DESC,total_score DESC) AS overall_position
         FROM student_totals
         ORDER BY overall_position,student_id
-    `,[classId,armId,sessionId,termId,schoolId]);
+    `, [classId, armId, sessionId, termId, schoolId]);
     return r.rows;
 };
 
