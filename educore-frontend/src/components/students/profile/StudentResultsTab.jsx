@@ -609,7 +609,7 @@ function StudentResultsTab({
 
                     <div className="single-student-progress-print">
                         <section className="bulk-student-result-page student-academic-report">
-                            <ProgressReportSheet report={report} numberInClass={null} />
+                            <ProgressReportSheet report={report} numberInClass={report.summary?.number_in_class ?? null} />
                         </section>
                     </div>
 
