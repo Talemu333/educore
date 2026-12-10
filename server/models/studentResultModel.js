@@ -53,6 +53,7 @@ const getStudentsForResultEntry = async (teacherAssignmentId, schoolId) => {
          AND sr.session_id = ta.session_id
          AND sr.term_id = ta.term_id
         WHERE ta.id = $1
+          AND s.status = 'Active'
           AND (
               active_enrollment.id IS NOT NULL
               OR (
@@ -147,7 +148,7 @@ const getOverallClassRankings = async (classId, armId, sessionId, termId, school
                 ROUND(AVG(sr.total_score), 2) AS average_score
             FROM student_results sr
             JOIN teacher_assignments ta ON ta.id = sr.teacher_assignment_id
-            JOIN students s ON s.id = sr.student_id AND s.school_id = $5
+            JOIN students s ON s.id = sr.student_id AND s.school_id = $5 AND s.status = 'Active'
             JOIN teachers tch ON tch.id = ta.teacher_id
             JOIN users u ON u.id = tch.user_id AND u.school_id = $5
             WHERE ta.class_id IN (SELECT id FROM equivalent_classes)
@@ -220,6 +221,7 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
             FROM student_enrollments enrollment
             WHERE enrollment.student_id = s.id
               AND enrollment.session_id = $3
+              AND enrollment.enrollment_status = 'Active'
               AND enrollment.class_id IN (SELECT id FROM equivalent_classes)
               AND (
                   ($2 IS NULL AND enrollment.arm_id IS NULL)
@@ -246,6 +248,7 @@ const getClassResultSheet = async (classId, armId, sessionId, termId, schoolId) 
                AND teacher_user.school_id = $5
          )
         WHERE s.school_id = $5
+          AND s.status = 'Active'
           AND (
               active_enrollment.id IS NOT NULL
               OR (
