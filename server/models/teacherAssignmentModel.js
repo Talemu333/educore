@@ -8,9 +8,19 @@ const schoolScope = `
 
 const createAssignment = async (assignmentData, schoolId) => {
     const query = `
-        INSERT INTO teacher_assignments (teacher_id, subject_id, class_id, arm_id, session_id, term_id)
-        SELECT $1,$2,$3,$4,$5,$6
+        INSERT INTO teacher_assignments (teacher_id, subject_id, class_id, arm_id, session_id, term_id, school_id)
+        SELECT $1,$2,$3,$4,$5,$6,$7
         WHERE EXISTS (SELECT 1 FROM teachers t JOIN users u ON u.id=t.user_id WHERE t.id=$1 AND u.school_id=$7)
+          AND EXISTS (SELECT 1 FROM subjects s WHERE s.id=$2 AND s.school_id=$7)
+          AND EXISTS (SELECT 1 FROM classes c WHERE c.id=$3 AND c.school_id=$7)
+          AND EXISTS (SELECT 1 FROM academic_sessions ac WHERE ac.id=$5 AND ac.school_id=$7)
+          AND EXISTS (SELECT 1 FROM terms tr WHERE tr.id=$6 AND tr.school_id=$7)
+          AND (
+              $4 IS NULL OR EXISTS (
+                  SELECT 1 FROM arms a
+                  WHERE a.id=$4 AND a.class_id=$3 AND a.school_id=$7
+              )
+          )
         RETURNING *;
     `;
     const result = await pool.query(query, [assignmentData.teacher_id, assignmentData.subject_id, assignmentData.class_id, assignmentData.arm_id, assignmentData.session_id, assignmentData.term_id, schoolId]);
