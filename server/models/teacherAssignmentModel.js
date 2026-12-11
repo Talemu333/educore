@@ -16,9 +16,9 @@ const createAssignment = async (assignmentData, schoolId) => {
           AND EXISTS (SELECT 1 FROM academic_sessions ac WHERE ac.id=$5 AND ac.school_id=$7)
           AND EXISTS (SELECT 1 FROM terms tr WHERE tr.id=$6 AND tr.school_id=$7)
           AND (
-              $4 IS NULL OR EXISTS (
+              $4::integer IS NULL OR EXISTS (
                   SELECT 1 FROM arms a
-                  WHERE a.id=$4 AND a.class_id=$3 AND a.school_id=$7
+                  WHERE a.id=$4::integer AND a.class_id=$3 AND a.school_id=$7
               )
           )
         RETURNING *;
